@@ -1,0 +1,10 @@
+optimum[onnxruntime]>=1.16.0
+transformers>=4.35.0
+torch>=2.1.0
+onnx>=1.15.0
+onnxruntime>=1.16.0
+sentencepiece
+librosa
+soundfile
+websockets>=11.0
+

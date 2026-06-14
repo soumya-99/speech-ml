@@ -1,0 +1,37 @@
+name: "whisper"
+backend: "python"
+max_batch_size: 8
+
+input [
+  {
+    name: "AUDIO_SIGNAL"
+    data_type: TYPE_FP32
+    dims: [ -1 ]
+  }
+]
+
+output [
+  {
+    name: "TRANSCRIPT"
+    data_type: TYPE_STRING
+    dims: [ 1 ]
+  }
+]
+
+instance_group [
+  {
+    count: 1
+    kind: KIND_CPU
+  }
+]
+
+dynamic_batching {
+  max_queue_delay_microseconds: 50000
+}
+
+parameters: [
+  {
+    key: "model_dir"
+    value: { string_value: "whisper_onnx_quantized" }
+  }
+]

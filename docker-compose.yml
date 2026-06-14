@@ -1,0 +1,34 @@
+version: '3.8'
+
+services:
+  triton:
+    build:
+      context: .
+      dockerfile: triton_server/Dockerfile
+    container_name: triton_inference_server
+    shm_size: '2gb' # Triton needs sufficient shared memory
+    ports:
+      - "8000:8000" # HTTP
+      - "8001:8001" # gRPC
+      - "8002:8002" # Metrics
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  fastapi:
+    build:
+      context: ./fastapi_server
+      dockerfile: Dockerfile
+    container_name: fastapi_ingestion_server
+    ports:
+      - "8080:8000" # Expose FastAPI on 8080 on the host to avoid port conflicts
+    environment:
+      - TRITON_URL=triton:8001
+    depends_on:
+      - triton
+    restart: unless-stopped

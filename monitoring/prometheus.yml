@@ -1,0 +1,14 @@
+global:
+  scrape_interval: 5s # Scrape targets every 5 seconds for high-resolution real-time analytics
+  evaluation_interval: 5s
+
+scrape_configs:
+  # Scrape FastAPI ingestion server custom application metrics
+  - job_name: "fastapi-server"
+    static_configs:
+      - targets: ["fastapi-service.default.svc.cluster.local:8000"]
+
+  # Scrape Triton Inference Server system and model metrics
+  - job_name: "triton-server"
+    static_configs:
+      - targets: ["triton-service.default.svc.cluster.local:8002"]

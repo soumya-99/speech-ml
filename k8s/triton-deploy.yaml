@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: triton-deployment
+  labels:
+    app: triton-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: triton-server
+  template:
+    metadata:
+      labels:
+        app: triton-server
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8002"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+      - name: triton-server
+        image: triton-whisper-server:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8000
+          name: http
+        - containerPort: 8001
+          name: grpc
+        - containerPort: 8002
+          name: metrics
+        # Liveness & Readiness Probes using Triton native health APIs
+        livenessProbe:
+          httpGet:
+            path: /v2/health/live
+            port: 8000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /v2/health/ready
+            port: 8000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        resources:
+          requests:
+            memory: "4Gi"
+            cpu: "2"
+            nvidia.com/gpu: "1"  # Request 1 NVIDIA GPU
+          limits:
+            memory: "8Gi"
+            cpu: "4"
+            nvidia.com/gpu: "1"  # Limit to 1 NVIDIA GPU
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: triton-service
+  labels:
+    app: triton-server
+spec:
+  ports:
+  - port: 8000
+    name: http
+    targetPort: 8000
+  - port: 8001
+    name: grpc
+    targetPort: 8001
+  - port: 8002
+    name: metrics
+    targetPort: 8002
+  selector:
+    app: triton-server
