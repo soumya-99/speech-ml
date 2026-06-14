@@ -28,7 +28,7 @@ def main():
     
     # We will use dynamic quantization (standard for transformers)
     # is_static=False means dynamic quantization
-    q_config = AutoQuantizationConfig.arm64(is_static=False, per_channel=True)
+    q_config = AutoQuantizationConfig.avx512_vnni(is_static=False, per_channel=True)
     
     # Find all exported ONNX files (encoder, decoder, decoder_with_past)
     onnx_files = glob.glob(os.path.join(args.out_dir, "*.onnx"))

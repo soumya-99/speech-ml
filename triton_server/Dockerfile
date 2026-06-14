@@ -10,12 +10,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Copy exporter script and requirements
 COPY scripts/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+
+# OPTIMIZATION: Install PyTorch CPU-only first to prevent downloading the heavy CUDA runtime (saves ~2GB)
+RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
+    && pip install --no-cache-dir -r requirements.txt
 
 COPY scripts/export_whisper.py .
 
 # Run export and quantization
-# We export openai/whisper-tiny as default for rapid load and testing
 RUN python export_whisper.py \
     --model_id "openai/whisper-tiny" \
     --out_dir "/whisper_onnx" \
@@ -32,11 +34,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy Triton python requirements and install them
 WORKDIR /opt/tritonserver
 
 COPY triton_server/requirements.txt .
-RUN pip3 install --no-cache-dir -r requirements.txt
+
+# OPTIMIZATION: Install PyTorch CPU-only first in Triton Python environment (saves ~2GB in final image)
+RUN pip3 install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
+    && pip3 install --no-cache-dir -r requirements.txt
 
 # Create model repository
 RUN mkdir -p /models/whisper/1
