@@ -24,18 +24,35 @@ def main():
 
     print("Starting INT8 dynamic quantization...")
     # Define quantization configurations
-    quantizer = ORTQuantizer.from_pretrained(args.out_dir)
+    import glob
     
     # We will use dynamic quantization (standard for transformers)
     # is_static=False means dynamic quantization
     q_config = AutoQuantizationConfig.arm64(is_static=False, per_channel=True)
     
-    # Run quantization on all models (encoder, decoder, decoder_with_past)
-    quantizer.quantize(
-        save_dir=args.quant_dir,
-        quantization_config=q_config
-    )
-    print(f"Quantized model saved successfully to {args.quant_dir}")
+    # Find all exported ONNX files (encoder, decoder, decoder_with_past)
+    onnx_files = glob.glob(os.path.join(args.out_dir, "*.onnx"))
+    print(f"Found {len(onnx_files)} ONNX files to quantize.")
+    
+    # Run quantization on each model individually
+    for onnx_path in onnx_files:
+        model_file = os.path.basename(onnx_path)
+        print(f"Quantizing {model_file}...")
+        quantizer = ORTQuantizer.from_pretrained(args.out_dir, file_name=model_file)
+        quantizer.quantize(
+            save_dir=args.quant_dir,
+            quantization_config=q_config
+        )
+        # Rename the output from [name]_quantized.onnx back to [name].onnx
+        quantized_name = model_file.replace(".onnx", "_quantized.onnx")
+        src_path = os.path.join(args.quant_dir, quantized_name)
+        dest_path = os.path.join(args.quant_dir, model_file)
+        if os.path.exists(src_path):
+            if os.path.exists(dest_path):
+                os.remove(dest_path)
+            os.rename(src_path, dest_path)
+            print(f"Renamed {quantized_name} to {model_file}")
+    print(f"All quantized models saved successfully to {args.quant_dir}")
 
 if __name__ == "__main__":
     main()
