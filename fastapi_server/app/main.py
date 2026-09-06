@@ -2,9 +2,9 @@ import os
 import time
 import asyncio
 import numpy as np
+import jinja2
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
 from fastapi.middleware.cors import CORSMiddleware
 from prometheus_client import Counter, Gauge, Histogram, generate_latest, CONTENT_TYPE_LATEST
 from fastapi.responses import Response
@@ -29,7 +29,10 @@ app.add_middleware(
 
 # Setup HTML templates
 templates_dir = os.path.join(os.path.dirname(__file__), "templates")
-templates = Jinja2Templates(directory=templates_dir)
+jinja_env = jinja2.Environment(
+    loader=jinja2.FileSystemLoader(templates_dir),
+    autoescape=jinja2.select_autoescape(['html', 'xml'])
+)
 
 # Initialize Triton Client
 TRITON_URL = os.getenv("TRITON_URL", "localhost:8001")
@@ -66,7 +69,8 @@ async def get_index(request: Request):
     """
     Renders the live audio transcription Web UI.
     """
-    return templates.TemplateResponse("index.html", {"request": request})
+    template = jinja_env.get_template("index.html")
+    return HTMLResponse(template.render(request=request))
 
 @app.get("/metrics")
 def get_metrics():

@@ -49,8 +49,8 @@ RUN mkdir -p /models/whisper/1
 COPY triton_server/model_repository/whisper/config.pbtxt /models/whisper/config.pbtxt
 COPY triton_server/model_repository/whisper/1/model.py /models/whisper/1/model.py
 
-# Copy the pre-quantized ONNX models from Stage 1
-COPY --from=model-exporter /whisper_onnx_quantized /models/whisper/1/whisper_onnx_quantized
+# Copy the non-quantized ONNX models from Stage 1 (avoid ConvInteger ops)
+COPY --from=model-exporter /whisper_onnx /models/whisper/1/whisper_onnx
 
 # Expose Triton ports (8000: HTTP, 8001: gRPC, 8002: Metrics)
 EXPOSE 8000 8001 8002

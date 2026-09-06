@@ -15,8 +15,22 @@ class TritonPythonModel:
         self.model_config = json.loads(args['model_config'])
         
         # Get path to model repository and build the path to our quantized ONNX model
-        model_repository_path = args['model_repository_path']
-        model_version = args['model_version']
+        # Triton may provide different keys depending on version/environment.
+        # Prefer explicit 'model_repository_path' but fall back to other options
+        model_repository_path = args.get('model_repository_path')
+        if model_repository_path is None:
+            model_repository_path = args.get('model_repository')
+        # If still missing, derive repository root from the model file location
+        if model_repository_path is None:
+            # model.py is located at <model_repository>/<model_name>/<version>/model.py
+            model_repository_path = os.path.abspath(
+                os.path.join(os.path.dirname(__file__), '..', '..')
+            )
+
+        model_version = args.get('model_version')
+        if model_version is None:
+            # fall back to using the directory name containing this file
+            model_version = os.path.basename(os.path.dirname(__file__))
         
         # Look for model_dir parameter in config.pbtxt
         parameters = self.model_config.get('parameters', {})
@@ -43,14 +57,44 @@ class TritonPythonModel:
             provider = "CPUExecutionProvider"
             print("Using CPUExecutionProvider for Whisper ONNX Inference")
             
+        # Ensure expected ONNX filenames exist (optimum sometimes expects decoder_model_merged.onnx)
+        from pathlib import Path
+        model_path = Path(self.model_dir)
+        if model_path.exists():
+            names = [p.name for p in model_path.glob('*.onnx')]
+            # If optimum expects 'decoder_model_merged.onnx' but it's missing, copy existing decoder file
+            try:
+                if 'decoder_model_merged.onnx' not in names:
+                    if 'decoder_model.onnx' in names:
+                        src = model_path / 'decoder_model.onnx'
+                        dst = model_path / 'decoder_model_merged.onnx'
+                        if not dst.exists():
+                            import shutil
+                            shutil.copy(src, dst)
+            except Exception:
+                pass
+
+        # Finally attempt to load the ONNX-based model
         self.model = ORTModelForSpeechSeq2Seq.from_pretrained(
             self.model_dir,
             provider=provider
         )
         
-        # Configure output tensor type
+        # Configure output tensor type (map Triton data types to numpy)
+        def triton_to_numpy_dtype(dt_str: str):
+            mapping = {
+                'TYPE_FP32': np.float32,
+                'TYPE_FP16': np.float16,
+                'TYPE_INT32': np.int32,
+                'TYPE_INT64': np.int64,
+                'TYPE_STRING': object,
+                'TYPE_BOOL': np.bool_,
+            }
+            return mapping.get(dt_str, object)
+
         output0_config = pb_utils.get_output_config_by_name(self.model_config, "TRANSCRIPT")
-        self.output0_dtype = pb_utils.triton_string_to_numpy_type(output0_config['data_type'])
+        # output0_config may include 'data_type' as a string like 'TYPE_STRING'
+        self.output0_dtype = triton_to_numpy_dtype(output0_config.get('data_type', 'TYPE_STRING'))
         print("Whisper model initialization complete.")
 
     def execute(self, requests):

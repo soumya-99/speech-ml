@@ -32,6 +32,7 @@ dynamic_batching {
 parameters: [
   {
     key: "model_dir"
-    value: { string_value: "whisper_onnx_quantized" }
+    value: { string_value: "whisper_onnx" }
   }
 ]
+

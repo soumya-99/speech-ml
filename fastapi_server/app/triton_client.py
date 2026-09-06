@@ -1,6 +1,18 @@
 import numpy as np
-import tritonclient.grpc.aio as grpcclient
-from tritonclient.core import InferenceServerException
+
+grpcclient = None
+InferenceServerException = Exception
+
+def _ensure_triton_imports():
+    global grpcclient, InferenceServerException
+    if grpcclient is None:
+        try:
+            import tritonclient.grpc.aio as _grpcclient
+            from tritonclient.core import InferenceServerException as _InfExc
+            grpcclient = _grpcclient
+            InferenceServerException = _InfExc
+        except Exception as e:
+            raise ImportError("tritonclient is required but not installed in the image. Install 'tritonclient[grpc]'.") from e
 
 class TritonClient:
     def __init__(self, url: str = "localhost:8001"):
@@ -9,6 +21,7 @@ class TritonClient:
 
     async def connect(self):
         if not self.client:
+            _ensure_triton_imports()
             self.client = grpcclient.InferenceServerClient(url=self.url)
 
     async def close(self):

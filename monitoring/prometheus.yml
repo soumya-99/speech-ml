@@ -6,9 +6,12 @@ scrape_configs:
   # Scrape FastAPI ingestion server custom application metrics
   - job_name: "fastapi-server"
     static_configs:
-      - targets: ["fastapi-service.default.svc.cluster.local:8000"]
+      - targets: ["fastapi:8000", "localhost:8080"]
 
   # Scrape Triton Inference Server system and model metrics
   - job_name: "triton-server"
     static_configs:
-      - targets: ["triton-service.default.svc.cluster.local:8002"]
+      - targets: ["triton:8002", "localhost:8002"]
+
+# NOTE: The original Kubernetes service names were replaced with Docker Compose
+# service names (fastapi, triton) and localhost fallbacks for direct access.
